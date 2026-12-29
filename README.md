@@ -4,6 +4,7 @@ A small private herbarium of 20 pteridophyte specimens from North Wales, collect
 The records were transcribed from the handwritten field notebook and completed from the printed specimen labels.
 
 - Browse the specimens: <https://mdoering.github.io/data-fern-herbarium/>
+- GBIF dataset: <https://www.gbif.org/dataset/75717417-25f2-428a-8cb8-c3665d71fcb8>
 - Darwin Core Archive: <https://github.com/mdoering/data-fern-herbarium/archive/refs/heads/main.zip>
 
 The repository itself is the archive. GitHub's zip of the `main` branch is what GBIF reads, so `meta.xml`, `eml.xml`
@@ -23,7 +24,7 @@ and the data files have to stay at the top level.
 ## Specimen URLs
 
 Every specimen has a page at `https://mdoering.github.io/data-fern-herbarium/specimens/<catalogNumber>/`.
-This URL is also its `occurrenceID`, so it must not change once the dataset is registered with GBIF.
+This URL is also its `occurrenceID`, so it must not change now that the dataset is registered with GBIF.
 
 ## Adding photos or changing data
 
@@ -50,9 +51,10 @@ Update `pubDate` in `eml.xml` when the content changes.
   name, date and locality.
 - `fieldNotes` keeps the wording of the notebook. `[reviewer: ...]` marks remarks by the person who reviewed it.
 
-## Registering with GBIF
+## GBIF
 
-Register an occurrence dataset with an endpoint of type `DWC_ARCHIVE` and the archive URL above.
+The dataset is registered as [75717417-25f2-428a-8cb8-c3665d71fcb8](https://www.gbif.org/dataset/75717417-25f2-428a-8cb8-c3665d71fcb8) with the archive URL above as its `DWC_ARCHIVE` endpoint.
+Please cite it with its DOI: <https://doi.org/10.15468/7zudzm>
 
 ## License
 
