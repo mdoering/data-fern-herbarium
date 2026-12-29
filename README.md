@@ -18,6 +18,7 @@ and the data files have to stay at the top level.
 | `eml.xml` | Dataset metadata (GBIF EML profile 1.3) |
 | `index.html`, `specimens/` | GitHub Pages site, generated |
 | `scripts/build.py` | Regenerates everything marked as generated |
+| `scripts/coastline.geojson` | Coastline for the overview map, from [Natural Earth](https://www.naturalearthdata.com) (public domain) |
 
 ## Specimen URLs
 

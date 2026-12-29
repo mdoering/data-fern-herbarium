@@ -10,6 +10,8 @@ stops with an error if the data files and meta.xml have drifted apart.
 Run it with  python3 scripts/build.py  (new photos need ImageMagick, everything else only Python).
 """
 import csv
+import json
+import math
 import re
 import subprocess
 import sys
@@ -26,19 +28,31 @@ PHOTOGRAPHER = "Markus Döring"
 CC0 = "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
 ORIGINALS = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 SIZES = {"large": 3000, "thumbs": 240}  # longest side in pixels
+MAP_BOUNDS = -4.74, 53.0, -3.45, 53.46  # west, south, east, north
+MAP_WIDTH = 600
+MAP_PLACES = [("Anglesey", 53.285, -4.36, "area", 0), ("Bangor", 53.2277, -4.1269, "town", 6),
+              ("Llandudno", 53.3225, -3.8243, "town", -7), ("Snowdon", 53.0685, -4.0762, "peak", 0)]  # last: label moved down by
+# where to put the label if not to the right of the dot, and how far to move it down
+MAP_LABELS = {"Garden of Plas Rhianfa": ("left", 0), "Treborth": ("left", 0), "near Llyn Ogwen": ("left", -3),
+              "Cors Bodgynydd": ("left", 9), "Hafna Mine": ("right", -3), "Coed Mawr": ("right", 4)}
 MEDIA_COLUMNS = ["occurrenceID", "type", "format", "identifier", "references", "title", "creator", "license"]
 
 CSS = """
-:root{color-scheme:light dark;--fg:#1d2a1f;--mut:#5b6b5e;--bg:#fbfcf9;--line:#d9e1d6;--acc:#2c6e3f}
-@media(prefers-color-scheme:dark){:root{--fg:#e4ebe2;--mut:#9dad9f;--bg:#141a15;--line:#2f3b31;--acc:#8fce9f}}
+:root{color-scheme:light dark;--fg:#1d2a1f;--mut:#5b6b5e;--bg:#fbfcf9;--line:#d9e1d6;--acc:#2c6e3f;--sea:#dfe9ec;--land:#f6f7f1;--coast:#9db0ab}
+@media(prefers-color-scheme:dark){:root{--fg:#e4ebe2;--mut:#9dad9f;--bg:#141a15;--line:#2f3b31;--acc:#8fce9f;--sea:#1a282e;--land:#28322a;--coast:#53665a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 Georgia,serif}
 main{max-width:52rem;margin:0 auto;padding:2rem 1.25rem 4rem}a{color:var(--acc)}
 h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}h1 small{font-weight:normal;font-size:1.1rem;color:var(--mut)}
 .mut{color:var(--mut)}table{border-collapse:collapse;width:100%}.scroll{overflow-x:auto}
 th,td{text-align:left;vertical-align:top;padding:.45rem .8rem .45rem 0;border-bottom:1px solid var(--line)}
 .scroll td:last-child{white-space:nowrap}
-td.thumb{width:4rem;padding-right:.9rem}td.thumb img{display:block;width:3.4rem;height:4.8rem;object-fit:cover}
+td.thumb{width:4rem;padding-right:.9rem}td.thumb img{display:block;max-width:none;width:3.4rem;height:4.8rem;object-fit:cover}
 .data th{width:11rem;font-weight:normal;color:var(--mut)}figure{margin:1.2rem 0}img{max-width:100%;height:auto}
+.map{display:block;width:100%;min-width:32rem;max-width:40rem;height:auto;background:var(--sea);border-radius:4px;font:13px/1 Georgia,serif}
+.map .land{fill:var(--land);stroke:var(--coast)}.map text{fill:var(--fg);stroke:var(--land);stroke-width:3px;stroke-linejoin:round;paint-order:stroke}
+.map .place{fill:var(--mut);stroke:none;font-size:11.5px;font-style:italic}.map .mark{fill:none;stroke:var(--mut)}
+.map .site circle{fill:var(--acc);stroke:var(--land);stroke-width:1.5}.map .site .hit{fill:transparent;stroke:none}
+.map .site:hover text,.map .site:focus text{fill:var(--acc);text-decoration:underline}figcaption{font-size:.85rem;color:var(--mut);margin-top:.4rem}
 nav{display:flex;justify-content:space-between;gap:1rem}
 """
 
@@ -180,14 +194,69 @@ def thumbnail(r, images):
     return f'<a href="specimens/{r["catalogNumber"]}/"><img src="images/thumbs/{images[0]}" alt="{escape(r["scientificName"])}"></a>'
 
 
+def number_ranges(numbers):
+    """[9, 10, 11, 13] -> '9–11, 13'"""
+    runs = []
+    for n in numbers:
+        if runs and n == runs[-1][-1] + 1:
+            runs[-1].append(n)
+        else:
+            runs.append([n])
+    return ", ".join(str(r[0]) if len(r) == 1 else f"{r[0]}–{r[-1]}" for r in runs)
+
+
+def overview_map(rows):
+    """Map of the collecting localities as inline SVG, one dot per position in occurrence.tsv."""
+    west, south, east, north = MAP_BOUNDS
+    scale = MAP_WIDTH / (east - west)
+    stretch = 1 / math.cos(math.radians((south + north) / 2))
+    height = round((north - south) * scale * stretch)
+
+    def xy(lat, lon):
+        return round((lon - west) * scale, 1), round((north - lat) * scale * stretch, 1)
+
+    coastline = json.loads((ROOT / "scripts" / "coastline.geojson").read_text(encoding="utf-8"))
+    land = "".join("M" + "L".join("{},{}".format(*xy(lat, lon)) for lon, lat in polygon[0][:-1]) + "Z"
+                   for polygon in coastline["geometry"]["coordinates"])
+    svg = [f'<path class="land" d="{land}"/>']
+    for name, lat, lon, kind, down in MAP_PLACES:
+        x, y = xy(lat, lon)
+        if kind == "area":
+            svg.append(f'<text class="place" x="{x}" y="{y}" text-anchor="middle">{name}</text>')
+        else:
+            mark = f'<path class="mark" d="M{x - 3.5},{y + 3}h7l-3.5,-6z"/>' if kind == "peak" else f'<circle class="mark" cx="{x}" cy="{y}" r="2.5"/>'
+            svg.append(f'{mark}<text class="place" x="{x + 7:.1f}" y="{y + 4 + down:.1f}">{name}</text>')
+    km = 10 * scale / (111.32 * math.cos(math.radians((south + north) / 2)))
+    svg.append(f'<path class="mark" d="M12,{height - 18}v5h{km:.1f}v-5"/><text class="place" x="{18 + km:.1f}" y="{height - 11}">10 km</text>')
+
+    sites = {}
+    for r in rows:
+        if r["decimalLatitude"] and r["decimalLongitude"]:
+            sites.setdefault((float(r["decimalLatitude"]), float(r["decimalLongitude"])), []).append(r)
+    for (lat, lon), found in sites.items():
+        if not (west < lon < east and south < lat < north):
+            print(f"not on the map, outside MAP_BOUNDS: {', '.join(r['catalogNumber'] for r in found)}")
+            continue
+        x, y = xy(lat, lon)
+        name = min((r["locality"].split(",")[0] for r in found), key=len)
+        species = "\n".join(f"{r['catalogNumber']} {r['scientificName']}" for r in found)
+        side, down = MAP_LABELS.get(name, ("right", 0))
+        anchor = f'x="{x - 9:.1f}" text-anchor="end"' if side == "left" else f'x="{x + 9:.1f}"'
+        svg.append(f'<a class="site" href="#no-{found[0]["catalogNumber"]}"><title>{escape(species)}</title><circle class="hit" cx="{x}" cy="{y}" r="6"/>'
+                   f'<circle cx="{x}" cy="{y}" r="4.5"/><text {anchor} y="{y + 4.5 + down:.1f}">{escape(name)} '
+                   f'({number_ranges([int(r["catalogNumber"]) for r in found])})</text></a>')
+    return (f'<figure>\n<div class="scroll"><svg class="map" viewBox="0 0 {MAP_WIDTH} {height}" role="group" aria-label="Map of the collecting localities in North Wales">\n'
+            + "\n".join(svg) + "\n</svg></div>\n<figcaption>Collecting localities with specimen numbers. Coastline: Natural Earth.</figcaption>\n</figure>")
+
+
 def index_page(rows, images):
     items = "\n".join(
-        f'<tr><td>{r["catalogNumber"]}</td><td class="thumb">{thumbnail(r, images[r["catalogNumber"]])}</td>'
+        f'<tr id="no-{r["catalogNumber"]}"><td>{r["catalogNumber"]}</td><td class="thumb">{thumbnail(r, images[r["catalogNumber"]])}</td>'
         f'<td><a href="specimens/{r["catalogNumber"]}/">{name_html(r)}</a></td>'
         f'<td>{escape(r["locality"])}</td><td>{escape(r["eventDate"])}</td></tr>' for r in rows)
     body = (f"<h1>{TITLE}</h1>\n<p>{len(rows)} specimens of ferns, horsetails and a spikemoss from North Wales, collected in October 1996.</p>\n"
             f'<p class="mut">Data: <a href="{REPO_URL}">GitHub</a> · <a href="{REPO_URL}/archive/refs/heads/main.zip">Darwin Core Archive</a> · '
-            f'<a href="{CC0}">CC0 1.0</a></p>\n<div class="scroll"><table>\n<tr><th>No.</th><th></th><th>Name</th><th>Locality</th><th>Date</th></tr>\n{items}\n</table></div>')
+            f'<a href="{CC0}">CC0 1.0</a></p>\n{overview_map(rows)}\n<div class="scroll"><table>\n<tr><th>No.</th><th></th><th>Name</th><th>Locality</th><th>Date</th></tr>\n{items}\n</table></div>')
     return page(TITLE, body)
 
 
