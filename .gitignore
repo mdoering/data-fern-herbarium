@@ -1,0 +1,5 @@
+# source scan of the notebook, deliberately not published
+*.pdf
+.claude/
+.DS_Store
+__pycache__/
