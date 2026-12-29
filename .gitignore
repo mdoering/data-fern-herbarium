@@ -3,3 +3,7 @@
 .claude/
 .DS_Store
 __pycache__/
+# original photos, only the copies made by scripts/build.py are published
+/images/*
+!/images/large/
+!/images/thumbs/
