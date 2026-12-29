@@ -29,6 +29,7 @@ main{max-width:52rem;margin:0 auto;padding:2rem 1.25rem 4rem}a{color:var(--acc)}
 h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}h1 small{font-weight:normal;font-size:1.1rem;color:var(--mut)}
 .mut{color:var(--mut)}table{border-collapse:collapse;width:100%}.scroll{overflow-x:auto}
 th,td{text-align:left;vertical-align:top;padding:.45rem .8rem .45rem 0;border-bottom:1px solid var(--line)}
+.scroll td:last-child{white-space:nowrap}
 .data th{width:11rem;font-weight:normal;color:var(--mut)}figure{margin:1.2rem 0}img{max-width:100%;height:auto}
 nav{display:flex;justify-content:space-between;gap:1rem}
 """
