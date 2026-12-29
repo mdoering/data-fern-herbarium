@@ -1,6 +1,6 @@
 # Fern Herbarium Markus Döring
 
-A small private herbarium of 22 pteridophyte specimens from North Wales, collected in October 1996.
+A small private herbarium of 20 pteridophyte specimens from North Wales, collected in October 1996.
 The records were transcribed from the handwritten field notebook and completed from the printed specimen labels.
 
 - Browse the specimens: <https://mdoering.github.io/data-fern-herbarium/>
@@ -42,11 +42,12 @@ Update `pubDate` in `eml.xml` when the content changes.
 ## About the data
 
 - Coordinates come from the Ordnance Survey grid references in the notebook (specimens 9, 17-20) or on the label (10, 11, 13, 14, 21, 22).
-  All others were estimated later from the locality name or from specimen 9, with a matching uncertainty.
+  All others were estimated later from the locality name, with a matching uncertainty.
   See `georeferenceRemarks` for each record.
 - Date and locality of specimens 21 and 22 are only recorded on their labels.
-- There is no photo of specimens 6 and 12 yet. Specimens 5 and 9 have a second sheet; the one of specimen 5 has no number and was
-  matched by its label, which has the same name, date and locality.
+- Numbers 6 and 12 are not used: they are in the notebook, but there are no sheets.
+- Specimens 5 and 9 have a second sheet. The one of specimen 5 has no number and was matched by its label, which has the same
+  name, date and locality.
 - `fieldNotes` keeps the wording of the notebook. `[reviewer: ...]` marks remarks by the person who reviewed it.
 
 ## Registering with GBIF
